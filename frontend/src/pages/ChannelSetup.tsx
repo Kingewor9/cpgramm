@@ -65,6 +65,9 @@ export default function ChannelSetup() {
     const r = await run('promos', () => api.put<Channel>(`/channels/${id}/promos`, { promos }), 'Promos saved');
     if (r) load.setData(r);
   };
+  const previewPromo = async (promo: Promo, index: number) => {
+    await run(`preview-${index}`, () => api.post(`/channels/${id}/promos/preview`, promo), 'Preview sent to your Telegram chat');
+  };
   const verify = async () => {
     const r = await run('bot', () => api.post<{ ok: boolean; reason: string }>(`/channels/${id}/verify-bot`));
     if (!r) return;
@@ -160,6 +163,9 @@ export default function ChannelSetup() {
             <label className="field"><span>Button text</span>
               <input value={p.cta} maxLength={32} onChange={(e) => setPromo(i, { cta: e.target.value })} />
             </label>
+            <button className="btn ghost" disabled={busy === `preview-${i}`} onClick={() => void previewPromo(p, i)}>
+              {busy === `preview-${i}` ? 'Sending preview…' : 'Send preview'}
+            </button>
           </div>
         ))}
         <div className="row gap-sm">

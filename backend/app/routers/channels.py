@@ -70,6 +70,19 @@ class PromosIn(BaseModel):
     promos: list[PromoIn] = Field(max_length=economy.MAX_PROMOS_PER_CHANNEL)
 
 
+def _clean_promo(p: PromoIn, channel: dict, index: int = 1) -> dict:
+    try:
+        return {
+            "id": p.id or uuid.uuid4().hex[:8],
+            "image_url": validate_image_url(p.image_url),
+            "text": p.text.strip(),
+            "link": validate_promo_link(p.link, is_private=channel["is_private"], username=channel.get("username")),
+            "cta": p.cta.strip(),
+        }
+    except ValueError as e:
+        raise ServiceError(f"Promo {index}: {e}", 422)
+
+
 async def own_channel(db, user: dict, cid: str) -> dict:
     oid = parse_oid(cid)
     c = oid and await db.channels.find_one({"_id": oid, "owner_id": user["_id"]})
@@ -140,20 +153,24 @@ async def save_profile(cid: str, body: ProfileIn, user: dict = Depends(get_curre
 async def save_promos(cid: str, body: PromosIn, user: dict = Depends(get_current_user)):
     db = get_db()
     c = await own_channel(db, user, cid)
-    clean = []
-    for i, p in enumerate(body.promos, start=1):
-        try:
-            clean.append({
-                "id": p.id or uuid.uuid4().hex[:8],
-                "image_url": validate_image_url(p.image_url),
-                "text": p.text.strip(),
-                "link": validate_promo_link(p.link, is_private=c["is_private"], username=c.get("username")),
-                "cta": p.cta.strip(),
-            })
-        except ValueError as e:
-            raise ServiceError(f"Promo {i}: {e}", 422)
+    clean = [_clean_promo(p, c, i) for i, p in enumerate(body.promos, start=1)]
     await db.channels.update_one({"_id": c["_id"]}, {"$set": {"promos": clean}})
     return ch.owner_channel({**c, "promos": clean})
+
+
+@router.post("/channels/{cid}/promos/preview")
+async def preview_promo(cid: str, body: PromoIn, user: dict = Depends(get_current_user)):
+    db = get_db()
+    c = await own_channel(db, user, cid)
+    promo = _clean_promo(body, c)
+    try:
+        await tg.send_message(user["_id"], "👀 <b>Promo preview</b>\nThis is how your promo will appear:")
+        await tg.send_promo(user["_id"], promo)
+    except tg.TelegramError as e:
+        raise ServiceError(
+            "Could not send the preview. Open a chat with @cpgramm_bot and tap Start, then try again.", 502
+        ) from e
+    return {"ok": True}
 
 
 @router.post("/channels/{cid}/verify-bot")

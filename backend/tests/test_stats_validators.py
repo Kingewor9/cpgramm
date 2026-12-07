@@ -1,8 +1,14 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
 from app import channel_stats as cs
+from app import telegram as tg
+from app.routers import channels as channel_router
+from app.routers.channels import PromoIn
 from app.services.channels import parse_channel_ref
 from app.errors import ServiceError
 from app.validators import validate_promo_link
@@ -53,3 +59,51 @@ def test_promo_links():
     assert validate_promo_link("https://t.me/+AbCdEfGh1234", is_private=True, username=None)
     with pytest.raises(ValueError):
         validate_promo_link("https://t.me/footy_news", is_private=True, username=None)
+
+
+def test_promo_includes_linked_watermark(monkeypatch):
+    async def go():
+        send_photo = AsyncMock(return_value={"message_id": 42})
+        monkeypatch.setattr(tg, "get_settings", lambda: SimpleNamespace(
+            mini_app_url="https://t.me/cpgramm_bot/app", webapp_url="https://cpgram.example",
+        ))
+        monkeypatch.setattr(tg, "send_photo", send_photo)
+        message_id = await tg.send_promo(-100123, {
+            "cta": "Join", "link": "https://t.me/channel", "image_url": "https://example.com/image.jpg",
+            "text": "Promo text",
+        })
+
+        assert message_id == 42
+        markup = send_photo.await_args.kwargs["reply_markup"]
+        assert markup["inline_keyboard"][1] == [{
+            "text": "Powered by CPGram", "url": "https://t.me/cpgramm_bot/app",
+        }]
+
+    asyncio.run(go())
+
+
+def test_preview_sends_label_and_promo_to_user(monkeypatch):
+    async def go():
+        send_message = AsyncMock()
+        send_promo = AsyncMock()
+        channel = {"is_private": False, "username": "my_channel"}
+        monkeypatch.setattr(channel_router, "get_db", lambda: object())
+        monkeypatch.setattr(channel_router, "own_channel", AsyncMock(return_value=channel))
+        monkeypatch.setattr(channel_router.tg, "send_message", send_message)
+        monkeypatch.setattr(channel_router.tg, "send_promo", send_promo)
+
+        result = await channel_router.preview_promo(
+            "channel-id",
+            PromoIn(image_url="https://example.com/image.jpg", text="Promo text",
+                    link="https://t.me/my_channel", cta="Join"),
+            {"_id": 123},
+        )
+
+        assert result == {"ok": True}
+        send_message.assert_awaited_once_with(
+            123, "👀 <b>Promo preview</b>\nThis is how your promo will appear:"
+        )
+        assert send_promo.await_args.args[0] == 123
+        assert send_promo.await_args.args[1]["text"] == "Promo text"
+
+    asyncio.run(go())

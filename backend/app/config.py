@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     mongo_db: str = "cpgram"
     admin_telegram_id: int
     webapp_url: str = "http://localhost:5173"
+    mini_app_url: str = ""
     public_api_url: str = ""
     webhook_secret: str = "change-me"
     initdata_max_age_seconds: int = 86400

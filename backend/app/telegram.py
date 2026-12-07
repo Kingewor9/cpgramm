@@ -99,7 +99,12 @@ async def send_photo(chat_id, photo: str, caption: str | None = None, reply_mark
 
 async def send_promo(chat_id, promo: dict) -> int:
     """Post a promo (image, text, CTA button) to a channel. Returns the message id."""
-    markup = {"inline_keyboard": [[{"text": promo["cta"], "url": promo["link"]}]]}
+    settings = get_settings()
+    watermark_url = settings.mini_app_url.strip() or settings.webapp_url
+    markup = {"inline_keyboard": [
+        [{"text": promo["cta"], "url": promo["link"]}],
+        [{"text": "Powered by CPGram", "url": watermark_url}],
+    ]}
     try:
         msg = await send_photo(chat_id, promo["image_url"], caption=promo["text"][:1024], reply_markup=markup)
     except TelegramError as e:

@@ -137,13 +137,11 @@ async def accept_request(db, user: dict, rid: ObjectId, promo_id: str) -> dict:
     if not claimed:
         raise ServiceError("This request was already answered.", 409)
 
-    # The accepting admin receives the coins the sender spent.
-    await coins.credit(db, user["_id"], r["cost"], "promo_accept_credit", ref=str(rid),
-                       meta={"from": sender_ch["title"]})
     await notify.notify(
         r["sender_id"],
         f"✅ <b>Request accepted</b>\n<b>{notify.esc(mine['title'])}</b> accepted your promo. "
-        f"It goes live automatically at the scheduled time.",
+        f"It goes live automatically at the scheduled time. The channel owner receives {r['cost']:,} CP coins "
+        "after the promo completes.",
         path="home",
     )
     return claimed

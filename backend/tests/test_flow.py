@@ -71,7 +71,7 @@ def test_full_lifecycle(env):
                                      date=date, time=time, hours=1)
 
         await svc.accept_request(db, t, r["_id"], "p2")
-        assert (await db.users.find_one({"_id": 2}))["coins"] == 5000 + 2000  # acceptor gets the cost
+        assert (await db.users.find_one({"_id": 2}))["coins"] == 5000  # paid only after successful completion
 
         # time travel: start now
         await db.requests.update_one({"_id": r["_id"]}, {"$set": {
@@ -103,6 +103,26 @@ def test_decline_refunds(env):
         assert (await db.users.find_one({"_id": 1}))["coins"] == 5000
         with pytest.raises(ServiceError):
             await svc.decline_request(db, t, r["_id"], "again")  # already answered
+    run(go())
+
+
+def test_failed_campaign_refunds_sender_without_paying_host(env):
+    async def go():
+        db = env
+        s, t, a, b = await seed(db)
+        date, time = slot()
+        r = await svc.create_request(db, s, from_channel_id=a, target_channel_id=b, promo_id="p1",
+                                     date=date, time=time, hours=1)
+        await svc.accept_request(db, t, r["_id"], "p2")
+        await db.requests.update_one({"_id": r["_id"]}, {"$set": {"start_at": utcnow() - timedelta(minutes=1)}})
+        tg.send_promo.side_effect = [101, tg.TelegramError("sendPhoto", "failed")]
+
+        await campaigns.start_due(db)
+
+        doc = await db.requests.find_one({"_id": r["_id"]})
+        assert doc["campaign_status"] == "failed"
+        assert (await db.users.find_one({"_id": 1}))["coins"] == 5000
+        assert (await db.users.find_one({"_id": 2}))["coins"] == 5000
     run(go())
 
 

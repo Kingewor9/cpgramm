@@ -37,7 +37,7 @@ export default function Promos() {
     setBusy(true);
     try {
       await api.post(`/requests/${accepting.id}/accept`, { promo_id: promoId });
-      toast(`Accepted. You received ${fmt(accepting.cost)} coins.`);
+      toast(`Accepted. ${fmt(accepting.cost)} coins are credited after the promo completes.`);
       setAccepting(null); setPromoId('');
       await refresh(); list.reload();
     } catch (e) { toast((e as Error).message, 'err'); } finally { setBusy(false); }
@@ -75,7 +75,7 @@ export default function Promos() {
               </div>
               <div className="row between gap-top small">
                 <span>{fmtDateTime(r.start_at)} for {r.hours}h</span>
-                <b>{r.direction === 'sent' ? `−${fmt(r.cost)}` : `+${fmt(r.cost)}`} coins</b>
+                <b>{r.direction === 'sent' ? `−${fmt(r.cost)} coins` : `${fmt(r.cost)} coins on completion`}</b>
               </div>
               <PromoPreview promo={r.direction === 'sent' ? r.my_promo : r.partner_promo}
                 label={r.direction === 'sent' ? 'Your promo' : 'Their promo, for your channel'} />
@@ -92,7 +92,7 @@ export default function Promos() {
       )}
 
       <Sheet open={!!accepting} onClose={() => setAccepting(null)} title="Choose your promo">
-        <p className="muted small">This promo will run on {accepting?.partner_channel?.title}. You receive {fmt(accepting?.cost)} coins.</p>
+        <p className="muted small">This promo will run on {accepting?.partner_channel?.title}. You receive {fmt(accepting?.cost)} coins after it completes.</p>
         <div className="stack">
           {(accepting?.my_promos ?? []).map((p) => (
             <button key={p.id} className={`promo-pick${promoId === p.id ? ' on' : ''}`} onClick={() => setPromoId(p.id ?? '')}>
