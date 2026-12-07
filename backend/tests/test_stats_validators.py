@@ -74,10 +74,27 @@ def test_promo_includes_linked_watermark(monkeypatch):
         })
 
         assert message_id == 42
+        assert send_photo.await_args.kwargs["caption"] == (
+            'Promo text\n\n<a href="https://t.me/cpgramm_bot/app">Powered by CP Gram</a>'
+        )
+        assert send_photo.await_args.kwargs["parse_mode"] == "HTML"
         markup = send_photo.await_args.kwargs["reply_markup"]
-        assert markup["inline_keyboard"][1] == [{
-            "text": "Powered by CPGram", "url": "https://t.me/cpgramm_bot/app",
-        }]
+        assert markup["inline_keyboard"] == [[{"text": "Join", "url": "https://t.me/channel"}]]
+
+    asyncio.run(go())
+
+
+def test_promo_requires_mini_app_url_without_webapp_fallback(monkeypatch):
+    async def go():
+        send_photo = AsyncMock()
+        monkeypatch.setattr(tg, "get_settings", lambda: SimpleNamespace(mini_app_url="", webapp_url="https://cpgram.example"))
+        monkeypatch.setattr(tg, "send_photo", send_photo)
+        with pytest.raises(ValueError, match="MINI_APP_URL"):
+            await tg.send_promo(-100123, {
+                "cta": "Join", "link": "https://t.me/channel", "image_url": "https://example.com/image.jpg",
+                "text": "Promo text",
+            })
+        send_photo.assert_not_awaited()
 
     asyncio.run(go())
 

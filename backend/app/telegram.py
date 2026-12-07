@@ -1,3 +1,4 @@
+import html
 import logging
 
 import httpx
@@ -100,17 +101,20 @@ async def send_photo(chat_id, photo: str, caption: str | None = None, reply_mark
 async def send_promo(chat_id, promo: dict) -> int:
     """Post a promo (image, text, CTA button) to a channel. Returns the message id."""
     settings = get_settings()
-    watermark_url = settings.mini_app_url.strip() or settings.webapp_url
-    markup = {"inline_keyboard": [
-        [{"text": promo["cta"], "url": promo["link"]}],
-        [{"text": "Powered by CPGram", "url": watermark_url}],
-    ]}
+    watermark_url = settings.mini_app_url.strip()
+    if not watermark_url:
+        raise ValueError("MINI_APP_URL must be configured before sending promos.")
+    footer = f'\n\n<a href="{html.escape(watermark_url, quote=True)}">Powered by CP Gram</a>'
+    text = f"{html.escape(promo['text'][:1000])}{footer}"
+    markup = {"inline_keyboard": [[{"text": promo["cta"], "url": promo["link"]}]]}
     try:
-        msg = await send_photo(chat_id, promo["image_url"], caption=promo["text"][:1024], reply_markup=markup)
+        msg = await send_photo(
+            chat_id, promo["image_url"], caption=text, reply_markup=markup, parse_mode="HTML"
+        )
     except TelegramError as e:
         d = e.description.lower()
         if e.code == 400 and ("photo" in d or "wrong file" in d or "failed to get" in d):
-            msg = await send_message(chat_id, promo["text"], reply_markup=markup, parse_mode=None)
+            msg = await send_message(chat_id, text, reply_markup=markup)
         else:
             raise
     return msg["message_id"]
