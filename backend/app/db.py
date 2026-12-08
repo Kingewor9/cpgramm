@@ -15,7 +15,7 @@ async def init_db() -> None:
     global _client
     _client = AsyncIOMotorClient(get_settings().mongo_uri, tz_aware=True)
     db = get_db()
-    await db.users.create_index("access_until")
+    await db.users.create_index("plan_ends_at")
     # Idempotency key makes every coin movement safe to retry.
     await db.ledger.create_index("idem", unique=True, sparse=True)
     await db.ledger.create_index([("user_id", 1), ("created_at", -1)])

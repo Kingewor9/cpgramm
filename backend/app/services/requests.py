@@ -8,7 +8,6 @@ from .. import telegram as tg
 from ..errors import ServiceError
 from ..utils import aware, parse_oid, utcnow
 from . import coins, notify, slots
-from .users import subscription_state
 
 MIN_LEAD = timedelta(minutes=30)      # earliest a promo can start from now
 ACCEPT_CUTOFF = timedelta(minutes=5)  # pending requests expire this long before start
@@ -24,9 +23,6 @@ def _start_at(date: str, time: str) -> datetime:
 
 async def create_request(db, user: dict, *, from_channel_id: str, target_channel_id: str,
                          promo_id: str, date: str, time: str, hours: int) -> dict:
-    if not subscription_state(user)["active"]:
-        raise ServiceError("Your free trial has ended. Subscribe to keep sending promos.", 402)
-
     f_id, t_id = parse_oid(from_channel_id), parse_oid(target_channel_id)
     mine = f_id and await db.channels.find_one({"_id": f_id, "owner_id": user["_id"]})
     target = t_id and await db.channels.find_one({"_id": t_id})
@@ -42,8 +38,8 @@ async def create_request(db, user: dict, *, from_channel_id: str, target_channel
         raise ServiceError("Channels can only cross promote inside the same niche.", 422)
 
     owner = await db.users.find_one({"_id": target["owner_id"]})
-    if not owner or not subscription_state(owner)["active"]:
-        raise ServiceError("That channel's admin is not active right now.", 409)
+    if not owner:
+        raise ServiceError("That channel's admin is not available right now.", 409)
 
     promo = next((p for p in mine.get("promos", []) if p["id"] == promo_id), None)
     if not promo:

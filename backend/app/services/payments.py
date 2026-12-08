@@ -5,7 +5,7 @@ from pymongo.errors import DuplicateKeyError
 from .. import economy
 from ..utils import utcnow
 from . import coins, notify
-from .users import extend_subscription
+from .users import activate_plan
 
 log = logging.getLogger("cpgram.payments")
 
@@ -15,8 +15,8 @@ def expected_stars(payload: str) -> int | None:
     try:
         if parts[0] == "coins":
             return economy.stars_for_coins(int(parts[2]) * economy.COIN_PACK_UNIT)
-        if parts[0] == "sub":
-            return economy.SUBSCRIPTION_PRICE_STARS
+        if parts[0] == "sub" and len(parts) == 3 and parts[2] in economy.PAID_PLANS:
+            return economy.PLANS[parts[2]]["stars"]
     except (IndexError, ValueError):
         pass
     return None
@@ -51,10 +51,15 @@ async def process_successful_payment(db, from_id: int, payment: dict) -> None:
         await coins.credit(db, from_id, amount, "coin_purchase", ref=charge, meta={"stars": stars})
         await notify.notify(from_id, f"🪙 <b>Payment received</b>\n{amount:,} CP coins were added to your balance.", path="coins")
     elif kind == "sub":
-        await extend_subscription(db, from_id)
-        await coins.credit(db, from_id, economy.SUBSCRIPTION_COINS, "subscription_bonus", ref=charge)
+        plan_id = parts[2]
+        plan = economy.PLANS[plan_id]
+        await activate_plan(db, from_id, plan_id)
+        await coins.credit(
+            db, from_id, plan["coins_bonus"], "subscription_bonus", ref=charge,
+            meta={"plan": plan_id, "stars": stars},
+        )
         await notify.notify(
             from_id,
-            f"⭐ <b>Subscription active</b>\nThanks! {economy.SUBSCRIPTION_COINS:,} CP coins were added for this month.",
-            path="home",
+            f"⭐ <b>{plan['name']} plan active</b>\nThanks! {plan['coins_bonus']:,} CP coins were added to your balance.",
+            path="subscribe",
         )

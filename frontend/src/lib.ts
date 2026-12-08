@@ -42,7 +42,7 @@ export const KIND_LABELS: Record<string, string> = {
   promo_accept_credit: 'Request accepted',
   promo_reward: 'Promo completed',
   coin_purchase: 'Coins purchased',
-  subscription_bonus: 'Monthly coins',
+  subscription_bonus: 'Plan bonus coins',
   reversal: 'Reversal',
 };
 

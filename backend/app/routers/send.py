@@ -10,7 +10,6 @@ from ..errors import ServiceError
 from ..services import slots
 from ..services.channels import public_channel
 from ..services.requests import MAX_DAYS_AHEAD, MIN_LEAD
-from ..services.users import subscription_state
 from ..utils import parse_oid, utcnow
 
 router = APIRouter(prefix="/api/send", tags=["send"])
@@ -35,13 +34,7 @@ async def targets(channel_id: str, q: str = "", user: dict = Depends(get_current
         rx = {"$regex": re.escape(q.strip()), "$options": "i"}
         query["$or"] = [{"title": rx}, {"username": rx}]
     rows = await db.channels.find(query).sort("subscribers", -1).limit(100).to_list(100)
-
-    owner_ids = list({c["owner_id"] for c in rows})
-    owners = {u["_id"]: u async for u in db.users.find({"_id": {"$in": owner_ids}})}
-    return [
-        public_channel(c) for c in rows
-        if c["owner_id"] in owners and subscription_state(owners[c["owner_id"]])["active"]
-    ]
+    return [public_channel(c) for c in rows]
 
 
 @router.get("/targets/{target_id}/availability")

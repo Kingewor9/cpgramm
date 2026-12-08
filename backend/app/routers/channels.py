@@ -12,6 +12,7 @@ from ..niches import NICHES
 from ..config import get_settings
 from ..services import channels as ch
 from ..services import notify
+from ..services.users import subscription_state
 from ..utils import parse_oid, utcnow
 from ..validators import valid_time, validate_image_url, validate_promo_link
 
@@ -67,7 +68,7 @@ class PromoIn(BaseModel):
 
 
 class PromosIn(BaseModel):
-    promos: list[PromoIn] = Field(max_length=economy.MAX_PROMOS_PER_CHANNEL)
+    promos: list[PromoIn] = Field(max_length=economy.MAX_PROMOS_CAP)
 
 
 def _clean_promo(p: PromoIn, channel: dict, index: int = 1) -> dict:
@@ -117,6 +118,14 @@ async def add_channel(body: LookupIn, user: dict = Depends(get_current_user)):
     existing = await db.channels.find_one({"tg_chat_id": d["tg_chat_id"], "owner_id": user["_id"]})
     if existing:
         return ch.owner_channel(existing)
+    sub = subscription_state(user)
+    owned_count = await db.channels.count_documents({"owner_id": user["_id"]})
+    if owned_count >= sub["max_channels"]:
+        raise ServiceError(
+            f"Your {sub['plan_name']} plan allows up to {sub['max_channels']} "
+            f"channel{'s' if sub['max_channels'] != 1 else ''}. Upgrade your plan to add more.",
+            403,
+        )
     if await db.channels.find_one({"tg_chat_id": d["tg_chat_id"], "verified": True}):
         raise ServiceError("This channel is already connected by another admin.", 409)
     doc = {
@@ -153,6 +162,13 @@ async def save_profile(cid: str, body: ProfileIn, user: dict = Depends(get_curre
 async def save_promos(cid: str, body: PromosIn, user: dict = Depends(get_current_user)):
     db = get_db()
     c = await own_channel(db, user, cid)
+    sub = subscription_state(user)
+    if len(body.promos) > sub["max_promos"]:
+        raise ServiceError(
+            f"Your {sub['plan_name']} plan allows up to {sub['max_promos']} "
+            f"promo{'s' if sub['max_promos'] != 1 else ''} per channel. Upgrade your plan to save more.",
+            403,
+        )
     clean = [_clean_promo(p, c, i) for i, p in enumerate(body.promos, start=1)]
     await db.channels.update_one({"_id": c["_id"]}, {"$set": {"promos": clean}})
     return ch.owner_channel({**c, "promos": clean})

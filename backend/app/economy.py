@@ -14,15 +14,66 @@ DURATION_PRICES: dict[int, int] = {
 WELCOME_BONUS = 5000
 COMPLETION_REWARD = 250  # both parties, after a successful promo
 
-TRIAL_DAYS = 30
-SUBSCRIPTION_PRICE_STARS = 250
-SUBSCRIPTION_DAYS = 30
-SUBSCRIPTION_COINS = 20000
+PLAN_DURATION_DAYS = 30
+PAID_PLANS = ("starter", "pro", "agency")
+
+PLANS: dict[str, dict] = {
+    "free": {
+        "id": "free",
+        "name": "Free Tier",
+        "tier": 0,
+        "stars": 0,
+        "days": None,
+        "max_channels": 1,
+        "max_promos": 1,
+        "coins_bonus": WELCOME_BONUS,
+        "one_time_bonus": True,
+    },
+    "starter": {
+        "id": "starter",
+        "name": "Starter",
+        "tier": 1,
+        "stars": 350,
+        "days": PLAN_DURATION_DAYS,
+        "max_channels": 2,
+        "max_promos": 3,
+        "coins_bonus": 10_000,
+        "one_time_bonus": False,
+    },
+    "pro": {
+        "id": "pro",
+        "name": "Pro",
+        "tier": 2,
+        "stars": 750,
+        "days": PLAN_DURATION_DAYS,
+        "max_channels": 5,
+        "max_promos": 5,
+        "coins_bonus": 50_000,
+        "one_time_bonus": False,
+    },
+    "agency": {
+        "id": "agency",
+        "name": "Agency",
+        "tier": 3,
+        "stars": 1_500,
+        "days": PLAN_DURATION_DAYS,
+        "max_channels": 10,
+        "max_promos": 5,
+        "coins_bonus": 100_000,
+        "one_time_bonus": False,
+    },
+}
+
+MAX_PROMOS_CAP = max(p["max_promos"] for p in PLANS.values())
 
 COIN_PACK_UNIT = 1000  # minimum purchase
 COIN_PACK_UNIT_STARS = 250
 
-MAX_PROMOS_PER_CHANNEL = 3
+
+def get_plan(plan_id: str) -> dict:
+    if plan_id not in PLANS:
+        raise ValueError(f"Unsupported plan: {plan_id}")
+    return PLANS[plan_id]
 
 
 def price_for(hours: int) -> int:

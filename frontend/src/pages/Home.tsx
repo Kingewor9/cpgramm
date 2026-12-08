@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronRight, Plus, Send, Users } from 'lucide-react';
+import { ChevronRight, Crown, Plus, Send, Users } from 'lucide-react';
 import { api } from '../api';
 import { fmt, fmtDateTime, useLoad } from '../lib';
 import { useSession } from '../session';
@@ -14,13 +14,6 @@ const STATUS: Record<Channel['status'], { label: string; tone: 'ok' | 'warn' | '
   draft: { label: 'Finish setup', tone: 'muted' },
   declined: { label: 'Declined', tone: 'bad' },
 };
-
-function subLine(s: { active: boolean; in_trial: boolean; ends_at: string | null }) {
-  if (!s.ends_at) return null;
-  const days = Math.max(0, Math.ceil((new Date(s.ends_at).getTime() - Date.now()) / 86_400_000));
-  if (!s.active) return { text: 'Access ended. Subscribe to keep promoting.', tone: 'bad' as const };
-  return { text: s.in_trial ? `Free trial: ${days} day${days === 1 ? '' : 's'} left` : `Subscribed: ${days} day${days === 1 ? '' : 's'} left`, tone: 'ok' as const };
-}
 
 function CampaignCard({ c, tab }: { c: RequestItem; tab: Tab }) {
   return (
@@ -49,18 +42,13 @@ export default function Home() {
   const channels = useLoad(() => api.get<Channel[]>('/channels/mine'), []);
   const campaigns = useLoad(() => api.get<RequestItem[]>(`/campaigns?status=${tab}`), [tab]);
   if (!session) return null;
-  const sub = subLine(session.subscription);
+  const sub = session.subscription;
   const sorted = [...(channels.data ?? [])].sort((a, b) => Number(b.status === 'approved') - Number(a.status === 'approved'));
 
   return (
     <div className="page">
       <header>
         <h1 className="h1">Hi, {session.first_name || 'there'}</h1>
-        {sub && (
-          <button className="plain" onClick={() => nav('/subscribe')}>
-            <Pill tone={sub.tone}>{sub.text}</Pill>
-          </button>
-        )}
       </header>
 
       <button className="balance" onClick={() => nav('/coins')}>
@@ -70,6 +58,25 @@ export default function Home() {
           <div className="balance-num">{fmt(session.coins)}</div>
         </div>
         <span className="balance-cta">Top up <ChevronRight size={16} /></span>
+      </button>
+
+      <button className="plan-card" onClick={() => nav('/subscribe')}>
+        <span className="plan-badge" aria-hidden>
+          <Crown size={24} />
+        </span>
+        <div className="grow left">
+          <div className="muted small">Subscription plan</div>
+          <div className="row gap-sm wrap">
+            <b className="plan-name">{sub.plan_name}</b>
+            {sub.is_paid && sub.days_left != null && (
+              <Pill tone="ok">{sub.days_left} day{sub.days_left === 1 ? '' : 's'} left</Pill>
+            )}
+          </div>
+          <div className="muted small">
+            {sub.max_channels} channel{sub.max_channels === 1 ? '' : 's'} · {sub.max_promos} promo{sub.max_promos === 1 ? '' : 's'} each
+          </div>
+        </div>
+        <span className="balance-cta">{sub.is_paid ? 'Plans' : 'Upgrade'} <ChevronRight size={16} /></span>
       </button>
 
       <h2 className="h2">Your channels</h2>

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Check, Circle } from 'lucide-react';
 import { api } from '../api';
 import { ALL_HOURS, fmt, PRICES, useLoad, utcOffsetLabel, WEEKDAYS } from '../lib';
+import { useSession } from '../session';
 import { confirmDialog } from '../tg';
 import { Avatar, Chip, Pill, Spinner, Stepper, useToast } from '../ui';
 import type { Channel, Promo } from '../types';
@@ -14,8 +15,11 @@ export default function ChannelSetup() {
   const { id } = useParams();
   const nav = useNavigate();
   const toast = useToast();
+  const { session } = useSession();
   const load = useLoad(() => api.get<Channel>(`/channels/${id}`), [id]);
   const niches = useLoad(() => api.get<string[]>('/niches'), []);
+  const sub = session?.subscription;
+  const maxPromos = sub?.max_promos ?? 1;
 
   const [niche, setNiche] = useState('');
   const [days, setDays] = useState<number[]>([]);
@@ -145,7 +149,15 @@ export default function ChannelSetup() {
 
       <section className="card">
         <h2 className="h2 flush">Your promos</h2>
-        <p className="muted small">Save up to 3. You pick one each time you send or accept a request.</p>
+        <p className="muted small">
+          Save up to {maxPromos} on your {sub?.plan_name ?? 'Free Tier'} plan. You pick one each time you send or accept a request.
+        </p>
+        {promos.length > maxPromos && (
+          <p className="err-note">
+            Your {sub?.plan_name ?? 'Free Tier'} plan allows up to {maxPromos} promo{maxPromos === 1 ? '' : 's'} per channel.{' '}
+            Remove extra promos or <button className="link" onClick={() => nav('/subscribe')}>upgrade your plan</button>.
+          </p>
+        )}
         {promos.map((p, i) => (
           <div key={p.id ?? i} className="promo-form">
             <div className="row between"><b>Promo {i + 1}</b>
@@ -169,9 +181,14 @@ export default function ChannelSetup() {
           </div>
         ))}
         <div className="row gap-sm">
-          {promos.length < 3 && <button className="btn ghost" onClick={() => setPromos([...promos, blankPromo()])}>Add promo</button>}
-          <button className="btn primary" disabled={busy === 'promos' || promos.length === 0} onClick={() => void savePromos()}>Save promos</button>
+          {promos.length < maxPromos && <button className="btn ghost" onClick={() => setPromos([...promos, blankPromo()])}>Add promo</button>}
+          <button className="btn primary" disabled={busy === 'promos' || promos.length === 0 || promos.length > maxPromos} onClick={() => void savePromos()}>Save promos</button>
         </div>
+        {promos.length >= maxPromos && maxPromos < 5 && (
+          <p className="muted small">
+            Need more promos? <button className="link" onClick={() => nav('/subscribe')}>Upgrade your plan</button>
+          </p>
+        )}
       </section>
 
       <section className="card">

@@ -98,7 +98,18 @@ p { margin-block: 0.4rem; }
   background: var(--surface); box-shadow: var(--shadow); border: 1px solid var(--line); }
 .balance.static { cursor: default; }
 .balance-num { font-family: var(--display); font-weight: 700; font-size: 2.3rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.balance-cta { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; color: var(--accent); font-size: 0.9rem; }
+.balance-cta { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; color: var(--accent); font-size: 0.9rem; flex: none; }
+
+.plan-card { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; border-radius: 20px; padding: 14px 16px 14px 14px;
+  background: var(--surface); border: 1px solid var(--line); transition: transform 0.12s; }
+.plan-card:active { transform: scale(0.985); }
+.plan-badge { width: 48px; height: 48px; border-radius: 15px; background: var(--accent-soft); color: var(--accent);
+  display: grid; place-items: center; flex: none; }
+.plan-badge.sm { width: 38px; height: 38px; border-radius: 12px; }
+.plan-name { font-family: var(--display); font-weight: 700; font-size: 1.15rem; letter-spacing: -0.02em; }
+.plan-option.current { border-color: var(--accent); }
+.plan-price { font-family: var(--display); font-weight: 700; font-size: 1rem; color: var(--accent); white-space: nowrap; }
+.plan-features { gap: 7px; }
 
 .btn { border: 0; border-radius: 14px; padding: 12px 18px; font-weight: 600; background: var(--surface2); color: var(--ink); transition: transform 0.12s; }
 .btn:active:not(:disabled) { transform: scale(0.97); }

@@ -4,6 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from .. import economy
 from .. import telegram as tg
 from ..db import get_db
 from ..deps import require_admin
@@ -122,15 +123,18 @@ async def analytics(admin: dict = Depends(require_admin)):
         {"$sort": {"n": -1}}, {"$limit": 5},
     ]).to_list(5)
 
+    paid_active = await count(db.users, {"plan": {"$in": list(economy.PAID_PLANS)}, "plan_ends_at": {"$gt": now}})
+    total_users = await count(db.users, {})
     return {
         "users": {
-            "total": await count(db.users, {}),
+            "total": total_users,
             "new_today": await count(db.users, {"created_at": {"$gte": today}}),
             "new_month": await count(db.users, {"created_at": {"$gte": month}}),
-            "in_trial": await count(db.users, {"trial_ends_at": {"$gt": now}, "$or": [
-                {"subscription_ends_at": None}, {"subscription_ends_at": {"$lte": now}}]}),
-            "paid_active": await count(db.users, {"subscription_ends_at": {"$gt": now}}),
-            "expired": await count(db.users, {"access_until": {"$lte": now}}),
+            "free_plan": total_users - paid_active,
+            "paid_active": paid_active,
+            "starter_active": await count(db.users, {"plan": "starter", "plan_ends_at": {"$gt": now}}),
+            "pro_active": await count(db.users, {"plan": "pro", "plan_ends_at": {"$gt": now}}),
+            "agency_active": await count(db.users, {"plan": "agency", "plan_ends_at": {"$gt": now}}),
         },
         "channels": {
             "connected": await count(db.channels, {"status": "approved"}),

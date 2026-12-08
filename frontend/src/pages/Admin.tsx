@@ -153,9 +153,11 @@ function AnalyticsView() {
         <Tile label="Total users" value={users.total} />
         <Tile label="New today" value={users.new_today} />
         <Tile label="New this month" value={users.new_month} />
-        <Tile label="On free trial" value={users.in_trial} />
-        <Tile label="Paid and active" value={users.paid_active} />
-        <Tile label="Access expired" value={users.expired} />
+        <Tile label="Free Tier" value={users.free_plan} />
+        <Tile label="Paid active" value={users.paid_active} />
+        <Tile label="Starter active" value={users.starter_active} />
+        <Tile label="Pro active" value={users.pro_active} />
+        <Tile label="Agency active" value={users.agency_active} />
       </div>
       <h2 className="h2">Channels</h2>
       <div className="grid2">

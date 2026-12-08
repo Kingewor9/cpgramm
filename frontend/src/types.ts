@@ -12,9 +12,32 @@ export interface Channel extends PublicChannel {
   promos: Promo[]; created_at: string; owner_id?: number;
 }
 
+export interface Subscription {
+  plan: 'free' | 'starter' | 'pro' | 'agency';
+  plan_name: string;
+  tier: number;
+  is_paid: boolean;
+  ends_at: string | null;
+  days_left: number | null;
+  max_channels: number;
+  max_promos: number;
+}
+
+export interface Plan {
+  id: 'free' | 'starter' | 'pro' | 'agency';
+  name: string;
+  tier: number;
+  stars: number;
+  days: number | null;
+  max_channels: number;
+  max_promos: number;
+  coins_bonus: number;
+  one_time_bonus: boolean;
+}
+
 export interface Session {
   id: number; first_name: string; username: string | null; coins: number; is_admin: boolean;
-  subscription: { active: boolean; in_trial: boolean; ends_at: string | null };
+  subscription: Subscription;
 }
 
 export interface RequestItem {
@@ -44,7 +67,10 @@ export interface LedgerRow { id: string; delta: number; kind: string; created_at
 export interface BroadcastRow { id: string; text: string; status: string; send_at: string; sent: number; failed: number }
 
 export interface Analytics {
-  users: { total: number; new_today: number; new_month: number; in_trial: number; paid_active: number; expired: number };
+  users: {
+    total: number; new_today: number; new_month: number; free_plan: number;
+    paid_active: number; starter_active: number; pro_active: number; agency_active: number;
+  };
   channels: {
     connected: number; pending: number; declined: number; drafts: number; new_today: number; new_month: number;
     approved_today: number; top_niches: { niche: string; count: number }[];

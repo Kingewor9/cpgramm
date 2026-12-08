@@ -1,17 +1,23 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
-import { fmt } from '../lib';
+import { fmt, useLoad } from '../lib';
+import { useSession } from '../session';
 import { Avatar, Spinner, useToast } from '../ui';
 import type { Channel, LookupResult } from '../types';
 
 export default function AddChannel() {
+  const { session } = useSession();
   const nav = useNavigate();
   const toast = useToast();
+  const mine = useLoad(() => api.get<Channel[]>('/channels/mine'), []);
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<LookupResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const sub = session?.subscription;
+  const atLimit = !!(sub && mine.data && mine.data.length >= sub.max_channels);
 
   async function find() {
     setBusy(true); setError(''); setFound(null);
@@ -42,6 +48,14 @@ export default function AddChannel() {
   return (
     <div className="page">
       <h1 className="h1">Add a channel</h1>
+      {atLimit && sub && (
+        <div className="card note declined">
+          <p className="small">
+            You have reached the {sub.max_channels}-channel limit on your <b>{sub.plan_name}</b> plan.
+          </p>
+          <button className="btn primary sm" onClick={() => nav('/subscribe')}>Upgrade plan</button>
+        </div>
+      )}
       <div className="card">
         <label className="field">
           <span>Channel @username or ID</span>
